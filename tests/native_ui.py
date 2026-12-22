@@ -151,6 +151,12 @@ def main():
             await_condition(lambda:count(hwnd,False)==1,"popup lists only apps")
             put(hwnd,100,"ren uti")
             await_condition(lambda:count(hwnd,False)==1,"fuzzy ranking")
+            # Enter on the Manage button must never run the highlighted application.
+            key(hwnd,106,0x0D)
+            await_condition(lambda:bool(get_item(hwnd,120)),"Manage button Enter opens manager")
+            assert not receipt.exists(), "Manage Enter unexpectedly launched the selected app"
+            click(hwnd,106)
+            await_condition(lambda:count(hwnd,False)==1,"back to popup after Manage")
             key(hwnd,100,0x0D)
             await_condition(receipt.exists,"native Enter launch")
             lines=receipt.read_text(encoding="utf-8").splitlines()

@@ -1,6 +1,6 @@
 [package]
 name = "trun"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 description = "A local, portable native Windows catalog launcher"
@@ -26,6 +26,9 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Console",
     "Win32_UI_HiDpi",
     "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Accessibility",
+    "Win32_System_Com",
+    "Win32_System_Ole",
     "Win32_UI_Controls",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",

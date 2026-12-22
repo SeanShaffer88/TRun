@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Pair native inspector labels with their controls in visual tab order, and annotate search, catalog, inspector and environment fields for Windows accessibility clients. Clear the names when rebuilding controls.
+- Enter on the focused Manage button opens the editor instead of launching the selected app.
+
 ## 0.1.0
 
 - Native quick launcher and hierarchical catalog manager.
