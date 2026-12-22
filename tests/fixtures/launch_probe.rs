@@ -1,0 +1,1 @@
+fn main(){let mut args=std::env::args().skip(1);let out=args.next().expect("receipt path");let label=args.next().expect("label");assert!(args.next().is_none());let env=std::env::var("TRUN_NATIVE_PROBE").expect("fixture environment");let cwd=std::env::current_dir().expect("working directory");std::fs::write(out,format!("{label}\n{env}\n{}",cwd.display())).expect("write receipt");}

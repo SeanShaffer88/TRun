@@ -1,0 +1,63 @@
+name: Windows native qualification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SeanShaffer88/aitools
+          ref: 8fda2a4a32e2584d0898f9f40c929d4bf2edb505
+          path: _proof-tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rust MSVC target and lint tools
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+      - name: Format, lint, test, build
+        shell: pwsh
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE) { throw 'Formatting failed' }
+          cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+          if ($LASTEXITCODE) { throw 'Lint failed' }
+          cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          cargo build --locked --target x86_64-pc-windows-msvc --release
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Scoped native Win32 proof
+        shell: pwsh
+        run: |
+          rustc --target x86_64-pc-windows-msvc -C target-feature=+crt-static tests/fixtures/launch_probe.rs -o target/trun-native-probe.exe
+          if ($LASTEXITCODE) { throw 'Fixture failed' }
+          python tests/native_ui.py --exe target/x86_64-pc-windows-msvc/release/trun.exe --probe target/trun-native-probe.exe --harness _proof-tools/harnesses/windows
+          if ($LASTEXITCODE) { throw 'Native UI proof failed' }
+      - name: Stage exact tested executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory artifacts | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/trun.exe artifacts/TRun.exe
+          Copy-Item README.md,LICENSE artifacts/
+          (git rev-parse HEAD) | Set-Content artifacts/SOURCE-REVISION.txt
+          $hash = (Get-FileHash artifacts/TRun.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  TRun.exe" | Set-Content artifacts/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRun-windows-x64-tested
+          path: artifacts/
+          if-no-files-found: error

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "windows",
+      "kind": "folder",
+      "label": "Windows tools"
+    },
+    {
+      "id": "notepad",
+      "parent_id": "windows",
+      "kind": "app",
+      "label": "Notepad",
+      "target": "%TRUN_DRIVE%\\Windows\\System32\\notepad.exe",
+      "elevation": "normal",
+      "show_cmd": "normal",
+      "env_overrides": {}
+    }
+  ]
+}
