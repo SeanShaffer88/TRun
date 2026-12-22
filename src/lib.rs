@@ -8,3 +8,6 @@ pub mod log;
 pub mod storage;
 #[cfg(windows)]
 pub mod ui;
+
+#[cfg(windows)]
+mod accessibility;

@@ -12,7 +12,7 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let options = cli::parse_cli(env::args())?;
     if options.help {
-        println!("TRun 0.1.0\n--popup | --manager\n--validate | --dry-run ID\n--data-dir PATH --clean --log-level error|warn|info|debug\n--select ID (manager selection)");
+        println!("TRun 0.1.1\n--popup | --manager\n--validate | --dry-run ID\n--data-dir PATH --clean --log-level error|warn|info|debug\n--select ID (manager selection)");
         return Ok(());
     }
     let exe = env::current_exe().map_err(|e| e.to_string())?;

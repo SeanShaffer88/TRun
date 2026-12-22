@@ -53,6 +53,7 @@ const ENV: i32 = 130;
 const ENV_ADD: i32 = 131;
 const ENV_DEL: i32 = 132;
 const ICON_PREVIEW: i32 = 133;
+const RESULTS_CAPTION: i32 = 134;
 const STATIC_BASE: i32 = 200;
 const FIELDS: [i32; 10] = [
     LABEL, TARGET, ARGS, WORKDIR, PARENT, ADMIN, SHOW, ICON, INDEX, HOTKEY,
@@ -246,6 +247,7 @@ unsafe fn capture_bounds(h: HWND) -> Option<Bounds> {
     })
 }
 struct App {
+    accessibility: Option<crate::accessibility::Names>,
     hwnd: HWND,
     instance: HINSTANCE,
     root: PathBuf,
@@ -297,6 +299,30 @@ impl App {
             ));
         }
         msg(h, WM_SETFONT, self.font as usize, 1);
+        if let Some(names) = &self.accessibility {
+            if let Some(name) = match id {
+                SEARCH => Some("Find an app"),
+                RESULTS => Some(if self.mode == StartMode::Popup {
+                    "Matching applications"
+                } else {
+                    "Catalog tree"
+                }),
+                LABEL => Some("Label"),
+                TARGET => Some("Target"),
+                ARGS => Some("Arguments"),
+                WORKDIR => Some("Working folder"),
+                PARENT => Some("Parent folder"),
+                SHOW => Some("Window mode"),
+                ICON => Some("Icon path"),
+                INDEX => Some("Icon index"),
+                HOTKEY => Some("Hotkey"),
+                ENV => Some("Environment overrides"),
+                ICON_PREVIEW => Some("Icon preview"),
+                _ => None,
+            } {
+                names.annotate(h, name);
+            }
+        }
         Ok(h)
     }
     unsafe fn button(&self, id: i32, name: &str) -> Result<(), String> {
@@ -318,6 +344,9 @@ impl App {
             let child = GetWindow(self.hwnd, GW_CHILD);
             if child.is_null() {
                 break;
+            }
+            if let Some(names) = &self.accessibility {
+                names.clear(child);
             }
             DestroyWindow(child);
         }
@@ -370,8 +399,8 @@ impl App {
             1,
             w("Type to find an app...").as_ptr() as isize,
         );
-        self.add(STATUS, "STATIC", "", 0, 0)?;
         if self.mode == StartMode::Popup {
+            self.add(RESULTS_CAPTION, "STATIC", "Matching applications", 0, 0)?;
             self.add(
                 RESULTS,
                 "LISTBOX",
@@ -384,6 +413,15 @@ impl App {
             self.button(MODE, "Manage · F2")?;
             self.button(LAUNCH, "Launch · Enter")?;
         } else {
+            for (id, name) in [
+                (ADD_APP, "Add app"),
+                (ADD_FOLDER, "Add folder"),
+                (LAUNCH, "Launch"),
+                (MODE, "Quick launch"),
+            ] {
+                self.button(id, name)?;
+            }
+            self.add(RESULTS_CAPTION, "STATIC", "Catalog tree", 0, 0)?;
             self.add(
                 RESULTS,
                 "SysTreeView32",
@@ -396,61 +434,71 @@ impl App {
                     | TVS_SHOWSELALWAYS,
                 0,
             )?;
+            for (index, (id, label)) in [
+                (LABEL, "Label"),
+                (TARGET, "Target"),
+                (ARGS, "Arguments"),
+                (WORKDIR, "Working folder"),
+                (PARENT, "Parent folder"),
+                (ADMIN, "Run mode"),
+                (SHOW, "Window mode"),
+                (ICON, "Icon path"),
+                (INDEX, "Icon index"),
+                (HOTKEY, "Hotkey"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                self.add(STATIC_BASE + index as i32, "STATIC", label, 0, 0)?;
+                match id {
+                    PARENT | SHOW => {
+                        self.add(
+                            id,
+                            "COMBOBOX",
+                            "",
+                            WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
+                            0,
+                        )?;
+                    }
+                    ADMIN => {
+                        self.add(
+                            id,
+                            "BUTTON",
+                            "Request administrator (UAC)",
+                            WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+                            0,
+                        )?;
+                    }
+                    _ => {
+                        self.edit(id, false)?;
+                    }
+                }
+                if id == TARGET {
+                    self.button(BROWSE, "Browse")?;
+                }
+                if id == ICON {
+                    self.add(ICON_PREVIEW, "STATIC", "", 3, 0)?;
+                }
+            }
+            self.add(
+                STATIC_BASE + 10,
+                "STATIC",
+                "Environment (KEY=VALUE, one per line)",
+                0,
+                0,
+            )?;
+            self.edit(ENV, true)?;
             for (id, name) in [
-                (ADD_APP, "Add app"),
-                (ADD_FOLDER, "Add folder"),
-                (LAUNCH, "Launch"),
-                (MODE, "Quick launch"),
+                (ENV_ADD, "Add env"),
+                (ENV_DEL, "Remove line"),
                 (APPLY, "Apply"),
                 (SAVE, "Save"),
                 (UNDO, "Undo"),
                 (REDO, "Redo"),
                 (DELETE, "Delete"),
-                (BROWSE, "Browse"),
-                (ENV_ADD, "Add env"),
-                (ENV_DEL, "Remove line"),
             ] {
-                self.button(id, name)?
+                self.button(id, name)?;
             }
-            for (i, label) in [
-                "Label",
-                "Target",
-                "Arguments",
-                "Working folder",
-                "Parent folder",
-                "Run mode",
-                "Window",
-                "Icon path",
-                "Icon index",
-                "Hotkey",
-                "Environment (KEY=VALUE, one per line)",
-            ]
-            .iter()
-            .enumerate()
-            {
-                self.add(STATIC_BASE + i as i32, "STATIC", label, 0, 0)?;
-            }
-            for id in [LABEL, TARGET, ARGS, WORKDIR, ICON, INDEX, HOTKEY] {
-                self.edit(id, false)?
-            }
-            for id in [PARENT, SHOW] {
-                self.add(
-                    id,
-                    "COMBOBOX",
-                    "",
-                    WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-                    0,
-                )?;
-            }
-            self.add(
-                ADMIN,
-                "BUTTON",
-                "Request administrator (UAC)",
-                WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-                0,
-            )?;
-            self.edit(ENV, true)?;
-            self.add(ICON_PREVIEW, "STATIC", "", 3, 0)?;
             msg(
                 ctrl(self.hwnd, HOTKEY),
                 EM_SETCUEBANNER,
@@ -458,6 +506,7 @@ impl App {
                 w("Ctrl+Alt+A").as_ptr() as isize,
             );
         }
+        self.add(STATUS, "STATIC", "", 0, 0)?;
         self.layout();
         self.refresh();
         self.update_hotkeys();
@@ -477,6 +526,8 @@ impl App {
         if self.mode == StartMode::Popup {
             place(self.hwnd, SEARCH, pad, pad, width - pad * 2, toolbar);
             let top = pad + toolbar + gap;
+            place(self.hwnd, RESULTS_CAPTION, pad, top, width - pad * 2, s(20));
+            let top = top + s(20);
             let foot = height - status - toolbar - pad - gap;
             place(
                 self.hwnd,
@@ -521,11 +572,19 @@ impl App {
         self.splitter = split * 96 / dpi;
         place(
             self.hwnd,
-            RESULTS,
+            RESULTS_CAPTION,
             pad,
             top,
             (split - pad - gap).max(1),
-            footer - top - gap,
+            s(20),
+        );
+        place(
+            self.hwnd,
+            RESULTS,
+            pad,
+            top + s(20),
+            (split - pad - gap).max(1),
+            footer - top - gap - s(20),
         );
         let left = split + gap;
         let right = width - pad;
@@ -1240,6 +1299,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wparam: WPARAM, lparam: LPARA
         }
         WM_CLOSE => {
             if app.dismiss() {
+                app.clear_children();
                 DestroyWindow(h);
                 PostQuitMessage(0);
             }
@@ -1338,6 +1398,8 @@ pub fn run(
     options: CliOptions,
 ) -> Result<(), String> {
     unsafe {
+        let _ole = crate::accessibility::OleApartment::new();
+        let accessibility = crate::accessibility::Names::new();
         let inst = GetModuleHandleW(null());
         let controls = INITCOMMONCONTROLSEX {
             dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
@@ -1399,6 +1461,7 @@ pub fn run(
                 .clamp(120, 600)
         };
         let app = Box::new(RefCell::new(App {
+            accessibility,
             hwnd: h,
             instance: inst,
             root,
@@ -1462,15 +1525,18 @@ pub fn run(
                 let vk = event.wParam as u16;
                 let mut a = app.borrow_mut();
                 if a.mode == StartMode::Popup {
+                    // Route Enter to the focused control rather than always launching.
+                    let focused = GetDlgCtrlID(event.hwnd);
                     match vk {
                         VK_ESCAPE => {
                             if a.dismiss() {
+                                a.clear_children();
                                 DestroyWindow(h);
                                 PostQuitMessage(0);
                             }
                             consumed = true
                         }
-                        VK_UP | VK_DOWN => {
+                        VK_UP | VK_DOWN if matches!(focused, SEARCH | RESULTS) => {
                             let list = ctrl(h, RESULTS);
                             let old = msg(list, LB_GETCURSEL, 0, 0).max(0);
                             let n = a.matches.len() as isize;
@@ -1485,11 +1551,16 @@ pub fn run(
                             }
                             consumed = true
                         }
-                        VK_RETURN => {
-                            if let Err(e) = a.launch(modifier()) {
+                        VK_RETURN if matches!(focused, SEARCH | RESULTS | LAUNCH | MODE) => {
+                            let result = if focused == MODE {
+                                a.switch_mode(StartMode::Manager)
+                            } else {
+                                a.launch(modifier())
+                            };
+                            if let Err(e) = result {
                                 notify(h, &e)
                             }
-                            consumed = true
+                            consumed = true;
                         }
                         VK_F2 => {
                             if let Err(e) = a.switch_mode(StartMode::Manager) {
